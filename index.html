@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<<!DOCTYPE html>
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
@@ -22,7 +22,7 @@
       height: min(100vh, calc(100vw * 16 / 9));
       background: #040203;
       overflow: hidden;
-      box-shadow: 0 0 90px rgba(255, 105, 170, 0.14);
+      box-shadow: 0 0 90px rgba(255, 105, 170, 0.16);
     }
     canvas {
       display: block;
@@ -31,16 +31,16 @@
     }
     .title {
       position: absolute;
-      top: 13%;
+      top: 7.3%;
       left: 50%;
       transform: translateX(-50%);
       font-family: "Monotype Corsiva", "Segoe Script", "Brush Script MT", Georgia, serif;
-      font-size: clamp(54px, 9.5vw, 108px);
+      font-size: clamp(56px, 10vw, 128px);
       line-height: 1;
       color: #ffecf6;
       text-shadow:
-        0 0 18px rgba(255, 105, 170, 0.9),
-        0 0 46px rgba(242, 98, 162, 0.65);
+        0 0 18px rgba(255, 105, 170, 0.92),
+        0 0 48px rgba(242, 98, 162, 0.68);
       pointer-events: none;
       user-select: none;
       white-space: nowrap;
@@ -48,136 +48,127 @@
     .hud {
       position: absolute;
       left: 5.2%;
-      bottom: 3.1%;
+      bottom: 2.9%;
       color: #bebebe;
-      font-size: clamp(13px, 1.9vw, 22px);
+      font-size: clamp(13px, 1.9vw, 23px);
       line-height: 1.45;
       pointer-events: none;
       user-select: none;
-      text-shadow: 0 1px 4px #000;
+      text-shadow: 2px 2px 0 #040203;
     }
-    .hud span {
+    .hud .dim {
       color: #828282;
     }
   </style>
 </head>
 <body>
   <div class="stage">
-    <canvas id="scene"></canvas>
+    <canvas id="ascii"></canvas>
     <div class="title">Belinay</div>
-    <div class="hud" id="hud">Belinay<br /><span>bloom 96% &nbsp; glow 96%</span></div>
+    <div class="hud" id="hud">Belinay<br /><span class="dim">bloom &nbsp;0% &nbsp; glow &nbsp;0%<br />letters 0</span></div>
   </div>
+
+  <canvas id="src" width="128" height="228" style="display:none;"></canvas>
 
   <script>
     (() => {
-      const canvas = document.getElementById("scene");
-      const ctx = canvas.getContext("2d");
+      const out = document.getElementById("ascii");
+      const octx = out.getContext("2d");
+      const src = document.getElementById("src");
+      const sctx = src.getContext("2d");
       const hud = document.getElementById("hud");
 
-      const W = 540;
-      const H = 960;
-      canvas.width = W;
-      canvas.height = H;
+      const W = 540, H = 960;
+      out.width = W;
+      out.height = H;
 
-      const TAU = Math.PI * 2;
+      const COLS = 112;
+      const ROWS = 132;
+      const CW = W / COLS;
+      const CH = H / ROWS;
+
+      const RAMPS = [
+        " .,:;~",
+        ".,:;+*#",
+        ".,:;+*",
+        ".:+*",
+        ".:;+*",
+        ".:+*",
+        ".+*",
+        "=+*"
+      ];
+
       const INTRO = 4.0;
       const LOOP = 11.0;
+      const TAU = Math.PI * 2;
+      let paused = false;
+      let offsetSec = 0;
+      let start = performance.now();
 
       const smoothstep = (lo, hi, x) => {
         const t = Math.max(0, Math.min(1, (x - lo) / (hi - lo)));
         return t * t * (3 - 2 * t);
       };
 
-      const rotY = (p, a) => {
-        const c = Math.cos(a), s = Math.sin(a);
-        return [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c];
-      };
-
-      const rotX = (p, a) => {
-        const c = Math.cos(a), s = Math.sin(a);
-        return [p[0], p[1] * c - p[2] * s, p[1] * s + p[2] * c];
-      };
-
-      const project = (p, sway, roll) => {
-        let [x, y, z] = rotY(p, sway);
-        [x, y, z] = rotX([x, y, z], roll);
-        const fov = 2.4;
-        const k = fov / Math.max(0.6, fov + z);
+      const project = (x, y, z, sway, roll) => {
+        const dx = x - 0.5;
+        const cx = Math.cos(sway), sx = Math.sin(sway);
+        const rx = dx * cx + z * sx;
+        const rz = -dx * sx + z * cx;
+        const cy = Math.cos(roll), sy = Math.sin(roll);
+        const ry = (y - 0.9) * cy - rz * sy + 0.9;
+        const z2 = (y - 0.9) * sy + rz * cy;
+        const k = 2.3 / Math.max(0.6, 2.3 + z2);
         return [
-          (0.5 + (x - 0.5) * k) * W,
-          y * k * H,
+          (0.5 + rx * k) * src.width,
+          (ry / 1.78) * k * src.height,
           k
         ];
       };
 
-      const drawPetal = (cx, cy, angle, len, wid, bloom, alpha, hueShift = 0) => {
+      const drawPetal = (ctx, x, y, ang, len, wid, bloom, alpha, warm) => {
         ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(angle);
-        const curl = 0.72 + 0.28 * bloom;
-        const L = len * curl;
-        const Wid = wid * (0.62 + 0.38 * bloom);
+        ctx.translate(x, y);
+        ctx.rotate(ang);
+        const L = len * (0.68 + 0.34 * bloom);
+        const Wp = wid * (0.58 + 0.44 * bloom);
 
-        const grad = ctx.createLinearGradient(0, 0, 0, -L);
-        grad.addColorStop(0, `hsla(${332 + hueShift}, 100%, 94%, ${alpha})`);
-        grad.addColorStop(0.28, `hsla(${332 + hueShift}, 86%, 67%, ${alpha})`);
-        grad.addColorStop(0.75, `hsla(${330 + hueShift}, 72%, 50%, ${alpha * 0.92})`);
-        grad.addColorStop(1, `hsla(${345 + hueShift}, 88%, 88%, ${alpha * 0.85})`);
+        const g = ctx.createLinearGradient(0, 0, 0, -L);
+        g.addColorStop(0, `rgba(255, 232, 224, ${alpha})`);
+        g.addColorStop(0.22, `rgba(255, 228, 242, ${alpha})`);
+        g.addColorStop(0.55, warm ? `rgba(242, 98, 162, ${alpha})` : `rgba(232, 82, 152, ${alpha})`);
+        g.addColorStop(1, `rgba(208, 46, 124, ${alpha * 0.9})`);
 
-        ctx.fillStyle = grad;
+        ctx.fillStyle = g;
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.bezierCurveTo(-Wid * 0.45, -L * 0.25, -Wid * 1.15, -L * 0.62, -Wid * 0.24, -L * 0.92);
-        ctx.quadraticCurveTo(0, -L * 1.06, Wid * 0.24, -L * 0.92);
-        ctx.bezierCurveTo(Wid * 1.15, -L * 0.62, Wid * 0.45, -L * 0.25, 0, 0);
+        ctx.bezierCurveTo(-Wp * 0.45, -L * 0.25, -Wp * 1.15, -L * 0.62, -Wp * 0.24, -L * 0.92);
+        ctx.quadraticCurveTo(0, -L * 1.07, Wp * 0.24, -L * 0.92);
+        ctx.bezierCurveTo(Wp * 1.15, -L * 0.62, Wp * 0.45, -L * 0.25, 0, 0);
         ctx.closePath();
         ctx.fill();
-
-        // Orta damar ve benekler
-        ctx.strokeStyle = `rgba(255, 220, 238, ${0.42 * alpha})`;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(0, -L * 0.08);
-        ctx.lineTo(0, -L * 0.92);
-        ctx.stroke();
-
-        ctx.fillStyle = `rgba(115, 18, 74, ${0.65 * alpha})`;
-        for (let i = 1; i <= 4; i++) {
-          const py = -L * (0.2 + i * 0.11);
-          const px = (i % 2 === 0 ? 1 : -1) * Wid * 0.18;
-          ctx.beginPath();
-          ctx.arc(px, py, 1.8, 0, TAU);
-          ctx.fill();
-        }
-
         ctx.restore();
       };
 
-      const drawLily = (cx, cy, z, scale, spin, bloom, glow, sway, roll, warmAnther) => {
-        const [px, py, k] = project([cx, cy, z], sway, roll);
+      const drawLily = (ctx, x, y, z, scale, spin, bloom, glow, sway, roll, warmAnther) => {
+        const [px, py, k] = project(x, y, z, sway, roll);
         const s = scale * k;
         const vis = smoothstep(0.05, 0.75, bloom);
         if (vis <= 0.01) return;
 
-        // Neon halo
-        const aura = ctx.createRadialGradient(px, py, 4, px, py, s * 1.45);
-        aura.addColorStop(0, `rgba(255, 105, 170, ${0.28 * glow * vis})`);
-        aura.addColorStop(0.55, `rgba(208, 46, 124, ${0.12 * glow * vis})`);
+        const aura = ctx.createRadialGradient(px, py, 1, px, py, s * 1.6);
+        aura.addColorStop(0, `rgba(255, 105, 170, ${0.32 * glow * vis})`);
         aura.addColorStop(1, "rgba(4, 2, 3, 0)");
         ctx.fillStyle = aura;
         ctx.beginPath();
-        ctx.arc(px, py, s * 1.45, 0, TAU);
+        ctx.arc(px, py, s * 1.6, 0, TAU);
         ctx.fill();
 
-        // 6 taç yaprak
         for (let i = 0; i < 6; i++) {
           const a = spin + (TAU * i) / 6 + (i % 2 ? 0.08 : -0.06);
-          const len = s * (i % 2 ? 0.92 : 1.05);
-          const wid = s * (i % 2 ? 0.25 : 0.33);
-          drawPetal(px, py, a, len, wid, bloom, vis, i % 2 ? 6 : -4);
+          drawPetal(ctx, px, py, a, s * (i % 2 ? 0.92 : 1.06), s * (i % 2 ? 0.26 : 0.34), bloom, vis, i % 2 === 0);
         }
 
-        // Stamenler ve polen başlıkları
         if (bloom > 0.45) {
           const sa = smoothstep(0.45, 0.9, bloom);
           for (let i = 0; i < 6; i++) {
@@ -185,162 +176,12 @@
             const r = s * (0.48 + 0.14 * bloom);
             const ex = px + Math.cos(a) * r;
             const ey = py + Math.sin(a) * r;
-
-            ctx.strokeStyle = `rgba(255, 232, 224, ${0.85 * sa})`;
-            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = `rgba(252, 238, 220, ${0.9 * sa})`;
+            ctx.lineWidth = 1.1;
             ctx.beginPath();
             ctx.moveTo(px, py);
-            ctx.quadraticCurveTo(px + Math.cos(a - 0.2) * r * 0.5, py + Math.sin(a - 0.2) * r * 0.5, ex, ey);
+            ctx.lineTo(ex, ey);
             ctx.stroke();
 
-            ctx.save();
-            ctx.translate(ex, ey);
-            ctx.rotate(a + Math.PI / 2);
             ctx.fillStyle = warmAnther ? "#e89648" : "#b23458";
-            ctx.beginPath();
-            ctx.ellipse(0, 0, s * 0.09, s * 0.04, 0, 0, TAU);
-            ctx.fill();
-            ctx.restore();
-          }
-        }
-      };
-
-      const drawSmoke = (time) => {
-        for (let i = 0; i < 18; i++) {
-          const phase = time * 0.22 + i * 0.37;
-          const x = (0.12 + 0.76 * ((Math.sin(i * 19.3 + phase * 0.4) + 1) * 0.5)) * W;
-          const y = ((1 - ((time * 0.045 + i * 0.11) % 1)) * 0.85 + 0.08) * H;
-          const r = 70 + (i % 4) * 35;
-          const g = ctx.createRadialGradient(x, y, 4, x, y, r);
-          g.addColorStop(0, i % 2 ? "rgba(240, 136, 182, 0.09)" : "rgba(218, 110, 132, 0.08)");
-          g.addColorStop(1, "rgba(4, 2, 3, 0)");
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.arc(x, y, r, 0, TAU);
-          ctx.fill();
-        }
-      };
-
-      const drawStemsAndLeaves = (time, sway, roll) => {
-        const stems = [
-          [[0.54, 0.66], [0.56, 0.98], [0.60, 1.38], [0.61, 1.84]],
-          [[0.33, 1.17], [0.44, 1.36], [0.56, 1.58], [0.59, 1.84]],
-          [[0.69, 1.31], [0.68, 1.47], [0.65, 1.64], [0.62, 1.84]]
-        ];
-        const grow = smoothstep(0.0, 1.4, time);
-        ctx.lineCap = "round";
-
-        for (const pts of stems) {
-          const p0 = project([pts[0][0], pts[0][1], -0.04], sway, roll);
-          const p1 = project([pts[1][0], pts[1][1], -0.04], sway, roll);
-          const p2 = project([pts[2][0], pts[2][1], -0.04], sway, roll);
-          const p3 = project([pts[3][0], pts[3][1], -0.04], sway, roll);
-
-          ctx.strokeStyle = `rgba(186, 228, 160, ${0.72 * grow})`;
-          ctx.lineWidth = 6;
-          ctx.beginPath();
-          ctx.moveTo(p3[0], p3[1]);
-          ctx.bezierCurveTo(p2[0], p2[1], p1[0], p1[1], p0[0], p0[1]);
-          ctx.stroke();
-        }
-
-        const leaves = [
-          [0.55, 0.84, 0.95, 0.62, -0.55],
-          [0.58, 1.34, 0.97, 1.03, -0.62],
-          [0.56, 1.50, 0.17, 1.24, 2.55],
-          [0.60, 1.64, 0.90, 1.36, -0.45]
-        ];
-        const lg = smoothstep(0.9, 1.9, time);
-        for (const [x0, y0, x1, y1, ang] of leaves) {
-          const a = project([x0, y0, 0.02], sway, roll);
-          const b = project([x1, y1, 0.02], sway, roll);
-          ctx.save();
-          ctx.translate(a[0], a[1]);
-          ctx.rotate(ang);
-          const len = Math.hypot(b[0] - a[0], b[1] - a[1]) * lg;
-          const g = ctx.createLinearGradient(0, 0, len, 0);
-          g.addColorStop(0, `rgba(160, 214, 146, ${0.75 * lg})`);
-          g.addColorStop(1, `rgba(236, 255, 224, ${0.25 * lg})`);
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.quadraticCurveTo(len * 0.5, -15, len, 0);
-          ctx.quadraticCurveTo(len * 0.5, 15, 0, 0);
-          ctx.fill();
-          ctx.restore();
-        }
-      };
-
-      const sparks = Array.from({ length: 75 }, (_, i) => ({
-        x: (0.1 + 0.8 * ((Math.sin(i * 73.1) + 1) * 0.5)),
-        y: (0.28 + 0.62 * ((Math.cos(i * 41.7) + 1) * 0.5)),
-        rate: 1 + (i % 3),
-        phase: i * 0.9
-      }));
-
-      let start = performance.now();
-      const frame = (now) => {
-        let sec = (now - start) / 1000;
-        if (sec > INTRO) sec = INTRO + ((sec - INTRO) % LOOP);
-        const phase = (TAU * (sec - INTRO)) / LOOP;
-
-        const sway = Math.sin(phase) * 0.085;
-        const roll = Math.sin(phase + 0.9) * 0.025;
-        const breath = 1 - 0.02 * (1 - Math.cos(phase));
-        const glow = 1 + 0.08 * Math.sin(phase);
-
-        ctx.fillStyle = "#040203";
-        ctx.fillRect(0, 0, W, H);
-
-        drawSmoke(sec);
-        drawStemsAndLeaves(sec, sway, roll);
-
-        const bloom1 = smoothstep(1.6, 3.5, sec) * breath;
-        const bloom2 = smoothstep(1.0, 3.0, sec) * breath;
-
-        drawLily(0.53, 0.59, 0.00, 148, 0.14 + Math.sin(phase) * 0.04, bloom1, glow, sway, roll, false);
-        drawLily(0.29, 1.13, 0.06, 134, 0.38 - Math.sin(phase) * 0.05, bloom2, glow, sway, roll, true);
-
-        // Tomurcuk
-        const budT = smoothstep(1.3, 2.8, sec);
-        if (budT > 0) {
-          const bp = project([0.69, 1.31, 0.03], sway, roll);
-          const bg = ctx.createRadialGradient(bp[0], bp[1], 2, bp[0], bp[1], 44 * budT);
-          bg.addColorStop(0, `rgba(255, 228, 242, ${0.85 * budT})`);
-          bg.addColorStop(0.55, `rgba(238, 120, 164, ${0.72 * budT})`);
-          bg.addColorStop(1, "rgba(214, 74, 136, 0)");
-          ctx.fillStyle = bg;
-          ctx.beginPath();
-          ctx.ellipse(bp[0], bp[1], 20 * budT, 44 * budT, 0.36, 0, TAU);
-          ctx.fill();
-        }
-
-        // Işıltılar
-        const sparkGate = smoothstep(3.0, 3.7, sec);
-        for (const sp of sparks) {
-          const tw = Math.pow(0.5 + 0.5 * Math.cos(TAU * sp.rate * phase + sp.phase), 8) * sparkGate;
-          if (tw < 0.05) continue;
-          const p = project([sp.x, sp.y, 0.05], sway, roll);
-          ctx.fillStyle = `rgba(255, 250, 255, ${tw})`;
-          ctx.beginPath();
-          ctx.arc(p[0], p[1], 1.4 + tw * 2.2, 0, TAU);
-          ctx.fill();
-        }
-
-        // İnce tarama/matris dokusu
-        ctx.fillStyle = "rgba(4, 2, 3, 0.14)";
-        for (let y = 0; y < H; y += 4) {
-          ctx.fillRect(0, y, W, 1);
-        }
-
-        const bPct = Math.round(Math.min(1, (bloom1 + bloom2) * 0.5) * 100);
-        const gPct = Math.round(Math.min(1, glow * 0.96) * 100);
-        hud.innerHTML = `Belinay<br /><span>bloom ${bPct}% &nbsp; glow ${gPct}%</span>`;
-
-        requestAnimationFrame(frame);
-      };
-      requestAnimationFrame(frame);
-    })();
-  </script>
-</body>
-</html>
+            ctx.begin
