@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+<!<!DOCTYPE html>
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Belinay — Lilyum ASCII</title>
+  <title>Belinay — Lilyum</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet" />
@@ -98,7 +98,7 @@
     <div class="hud" id="hud">Belinay<br />bloom 96% &nbsp; glow 96%</div>
   </div>
 
-  <canvas id="src" width="180" height="270" style="display:none;"></canvas>
+  <canvas id="src" width="200" height="300" style="display:none;"></canvas>
 
   <script>
     (() => {
@@ -109,8 +109,8 @@
       const hud = document.getElementById("hud");
 
       const CHARS = " .:-=+*#%@";
-      const COLS = 112;
-      const ROWS = 118;
+      const COLS = 128;
+      const ROWS = 132;
       const TAU = Math.PI * 2;
 
       let t = 0;
@@ -127,35 +127,134 @@
       resize();
       window.addEventListener("resize", resize);
 
-      const drawPetal = (ctx, len, wid, bloom) => {
+      // Gerçek lilyum yaprağı: tabanda dar, ortada geniş, uçta sivri ve geriye kıvrımlı
+      const drawLilyTepal = (ctx, len, wid, curl) => {
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.bezierCurveTo(-wid * (0.7 + bloom * 0.4), -len * 0.35, -wid * (0.9 + bloom * 0.35), -len * 0.82, 0, -len);
-        ctx.bezierCurveTo(wid * (0.9 + bloom * 0.35), -len * 0.82, wid * (0.7 + bloom * 0.4), -len * 0.35, 0, 0);
+        ctx.bezierCurveTo(
+          -wid * (0.35 + curl * 0.15), -len * 0.24,
+          -wid * (1.05 + curl * 0.25), -len * 0.56,
+          -wid * (0.28 + curl * 0.2), -len * 0.88
+        );
+        ctx.quadraticCurveTo(0, -len * (1.05 - curl * 0.08), wid * (0.28 + curl * 0.2), -len * 0.88);
+        ctx.bezierCurveTo(
+          wid * (1.05 + curl * 0.25), -len * 0.56,
+          wid * (0.35 + curl * 0.15), -len * 0.24,
+          0, 0
+        );
+        ctx.closePath();
         ctx.fill();
+
+        // Orta damar çizgisi
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 244, 250, 0.45)";
+        ctx.lineWidth = Math.max(0.8, wid * 0.06);
+        ctx.beginPath();
+        ctx.moveTo(0, -len * 0.06);
+        ctx.quadraticCurveTo(curl * 3, -len * 0.5, 0, -len * 0.92);
+        ctx.stroke();
+        ctx.restore();
+
+        // Lilyum boğazındaki karakteristik benekler
+        ctx.fillStyle = "rgba(110, 14, 72, 0.72)";
+        const dots = [
+          [0, -len * 0.22, 1.4],
+          [-wid * 0.16, -len * 0.31, 1.2],
+          [wid * 0.16, -len * 0.31, 1.2],
+          [-wid * 0.24, -len * 0.42, 1.1],
+          [wid * 0.24, -len * 0.42, 1.1],
+          [-wid * 0.12, -len * 0.5, 0.95],
+          [wid * 0.12, -len * 0.5, 0.95]
+        ];
+        for (const [dx, dy, r] of dots) {
+          ctx.beginPath();
+          ctx.arc(dx, dy, r, 0, TAU);
+          ctx.fill();
+        }
       };
 
-      const drawLily = (ctx, cx, cy, size, rot, bloom) => {
+      const drawLilyFlower = (ctx, cx, cy, scale, rot, bloom, tiltX = 0, tiltY = 0) => {
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(rot);
+        ctx.transform(1, 0, tiltX, 1 - tiltY * 0.35, 0, 0);
 
-        for (let i = 0; i < 6; i++) {
+        const curl = 0.25 + bloom * 0.55;
+
+        // Dış 3 taç yaprak (biraz daha uzun ve geriye kıvrık)
+        for (let i = 0; i < 3; i++) {
           ctx.save();
-          ctx.rotate((TAU * i) / 6 + (i % 2 ? 0.08 : -0.06));
-          const g = ctx.createRadialGradient(0, -size * 0.25, 2, 0, -size * 0.55, size);
-          g.addColorStop(0, "#fff0f7");
-          g.addColorStop(0.28, "#ff4da6");
-          g.addColorStop(0.75, "#c85cff");
-          g.addColorStop(1, "#6b235a");
+          ctx.rotate((TAU * i) / 3 + 0.12);
+          const g = ctx.createLinearGradient(0, 0, 0, -scale * 1.05);
+          g.addColorStop(0, "#ffe4f2");
+          g.addColorStop(0.22, "#ff69b4");
+          g.addColorStop(0.72, "#d848b8");
+          g.addColorStop(1, "#7c1f69");
           ctx.fillStyle = g;
-          drawPetal(ctx, size * (0.78 + bloom * 0.24), size * 0.33, bloom);
+          drawLilyTepal(ctx, scale * (0.94 + bloom * 0.18), scale * (0.34 + bloom * 0.08), curl);
           ctx.restore();
         }
 
-        ctx.fillStyle = "#ffe599";
+        // İç 3 taç yaprak (biraz daha dolgun)
+        for (let i = 0; i < 3; i++) {
+          ctx.save();
+          ctx.rotate((TAU * i) / 3 + Math.PI / 3 - 0.06);
+          const g = ctx.createLinearGradient(0, 0, 0, -scale * 0.98);
+          g.addColorStop(0, "#fff6fb");
+          g.addColorStop(0.28, "#ff85c4");
+          g.addColorStop(0.75, "#e056c2");
+          g.addColorStop(1, "#942878");
+          ctx.fillStyle = g;
+          drawLilyTepal(ctx, scale * (0.86 + bloom * 0.16), scale * (0.37 + bloom * 0.08), curl * 0.85);
+          ctx.restore();
+        }
+
+        // 6 adet stamen (ince sap) + turuncu-kahve polen başlıkları
+        for (let i = 0; i < 6; i++) {
+          const a = (TAU * i) / 6 + 0.25;
+          const len = scale * (0.48 + bloom * 0.16);
+          const ex = Math.cos(a) * len;
+          const ey = Math.sin(a) * len - scale * 0.06;
+
+          ctx.strokeStyle = "#f7d4e6";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(ex * 0.55, ey * 0.35 - 4, ex, ey);
+          ctx.stroke();
+
+          ctx.save();
+          ctx.translate(ex, ey);
+          ctx.rotate(a + Math.PI / 2);
+          ctx.fillStyle = "#d96b27";
+          ctx.beginPath();
+          ctx.ellipse(0, 0, scale * 0.095, scale * 0.042, 0, 0, TAU);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Merkez pistil (yeşilimsi-beyaz)
+        ctx.fillStyle = "#d8f0c8";
         ctx.beginPath();
-        ctx.arc(0, 0, size * 0.11, 0, TAU);
+        ctx.arc(0, 0, scale * 0.075, 0, TAU);
+        ctx.fill();
+
+        ctx.restore();
+      };
+
+      const drawLeaf = (ctx, x, y, len, wid, angle) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        const g = ctx.createLinearGradient(0, 0, len, 0);
+        g.addColorStop(0, "#5c8c58");
+        g.addColorStop(0.6, "#88b878");
+        g.addColorStop(1, "#355838");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(len * 0.45, -wid, len, 0);
+        ctx.quadraticCurveTo(len * 0.45, wid, 0, 0);
         ctx.fill();
         ctx.restore();
       };
@@ -163,39 +262,44 @@
       const renderScene = (time) => {
         const w = src.width;
         const h = src.height;
-        const sway = Math.sin(time * 0.9) * 4;
-        const bloom = Math.min(1, 0.72 + 0.28 * Math.sin(time * 0.7 + 1.1) * 0.5 + 0.14);
-        const glow = Math.round(84 + 14 * Math.sin(time * 1.4));
+        const sway = Math.sin(time * 0.9) * 4.5;
+        const bloom = Math.min(1, 0.78 + 0.2 * Math.sin(time * 0.7 + 1.1) * 0.5 + 0.08);
+        const glow = Math.round(86 + 12 * Math.sin(time * 1.4));
 
-        const bg = sctx.createRadialGradient(w * 0.5, h * 0.42, 8, w * 0.5, h * 0.55, h * 0.7);
-        bg.addColorStop(0, "#3b1533");
-        bg.addColorStop(0.6, "#180a19");
+        const bg = sctx.createRadialGradient(w * 0.5, h * 0.44, 10, w * 0.5, h * 0.56, h * 0.72);
+        bg.addColorStop(0, "#421639");
+        bg.addColorStop(0.58, "#190a1b");
         bg.addColorStop(1, "#060308");
         sctx.fillStyle = bg;
         sctx.fillRect(0, 0, w, h);
 
-        // Saplar ve yapraklar
-        sctx.strokeStyle = "#88b878";
-        sctx.lineWidth = 5;
+        // Saplar ve mızrak yapraklar
+        sctx.strokeStyle = "#79ad6e";
+        sctx.lineWidth = 5.5;
         sctx.lineCap = "round";
-        const stems = [
-          [w * 0.5, h, w * 0.46 + sway * 0.4, h * 0.55],
-          [w * 0.5, h, w * 0.28 + sway * 0.6, h * 0.66],
-          [w * 0.5, h, w * 0.72 + sway * 0.6, h * 0.64],
-          [w * 0.5, h, w * 0.52 + sway * 0.5, h * 0.34]
+        const branches = [
+          [w * 0.5, h, w * 0.51 + sway * 0.45, h * 0.31],
+          [w * 0.5, h * 0.88, w * 0.26 + sway * 0.65, h * 0.62],
+          [w * 0.5, h * 0.88, w * 0.75 + sway * 0.65, h * 0.59],
+          [w * 0.5, h * 0.94, w * 0.54 + sway * 0.55, h * 0.74]
         ];
-        for (const [x1, y1, x2, y2] of stems) {
+        for (const [x1, y1, x2, y2] of branches) {
           sctx.beginPath();
           sctx.moveTo(x1, y1);
-          sctx.quadraticCurveTo(w * 0.5, h * 0.78, x2, y2);
+          sctx.quadraticCurveTo(w * 0.5, (y1 + y2) * 0.52, x2, y2);
           sctx.stroke();
         }
 
-        // Çiçekler
-        drawLily(sctx, w * 0.52 + sway * 0.5, h * 0.33, 46, -0.15, bloom);
-        drawLily(sctx, w * 0.26 + sway * 0.7, h * 0.66, 40, -0.45, bloom);
-        drawLily(sctx, w * 0.74 + sway * 0.7, h * 0.63, 38, 0.42, bloom);
-        drawLily(sctx, w * 0.54 + sway * 0.6, h * 0.76, 32, 0.12, bloom);
+        drawLeaf(sctx, w * 0.46, h * 0.82, 54, 10, -2.55);
+        drawLeaf(sctx, w * 0.54, h * 0.8, 56, 10, -0.58);
+        drawLeaf(sctx, w * 0.42, h * 0.7, 46, 8.5, -2.35);
+        drawLeaf(sctx, w * 0.58, h * 0.68, 48, 8.5, -0.78);
+
+        // Lilyum buketi
+        drawLilyFlower(sctx, w * 0.51 + sway * 0.45, h * 0.31, 44, -0.12, bloom, 0.05, 0.15);
+        drawLilyFlower(sctx, w * 0.25 + sway * 0.65, h * 0.62, 38, -0.55, bloom, -0.08, 0.22);
+        drawLilyFlower(sctx, w * 0.76 + sway * 0.65, h * 0.59, 36, 0.52, bloom, 0.08, 0.22);
+        drawLilyFlower(sctx, w * 0.54 + sway * 0.55, h * 0.74, 30, 0.18, bloom, 0, 0.3);
 
         const img = sctx.getImageData(0, 0, w, h).data;
         const rect = out.getBoundingClientRect();
@@ -217,7 +321,7 @@
             const blue = img[idx + 2];
             const lum = (red * 0.35 + green * 0.2 + blue * 0.45) / 255;
 
-            if (lum < 0.12) continue;
+            if (lum < 0.11) continue;
 
             const ci = Math.min(CHARS.length - 1, Math.floor(lum * CHARS.length));
             const chGlyph = CHARS[ci];
