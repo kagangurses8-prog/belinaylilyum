@@ -1,187 +1,116 @@
-<<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Belinay — Lilyum</title>
+  <title>Belinay — lilyum</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%;
       height: 100%;
-      background: #040203;
+      background: rgb(4, 2, 3);
       overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-family: Consolas, "JetBrains Mono", "Courier New", monospace;
+      font-family: Consolas, "JetBrains Mono", "Courier New", "DejaVu Sans Mono", Menlo, monospace;
     }
-    .stage {
+    .wrap {
       position: relative;
-      width: min(100vw, calc(100vh * 9 / 16));
-      height: min(100vh, calc(100vw * 16 / 9));
-      background: #040203;
+      width: min(100vw, calc(100vh * 1080 / 1920));
+      height: min(100vh, calc(100vw * 1920 / 1080));
+      background: rgb(4, 2, 3);
       overflow: hidden;
-      box-shadow: 0 0 90px rgba(255, 105, 170, 0.16);
     }
-    canvas {
+    canvas#view {
       display: block;
       width: 100%;
       height: 100%;
     }
     .title {
       position: absolute;
-      top: 7.3%;
       left: 50%;
+      top: calc(140 / 1920 * 100%);
       transform: translateX(-50%);
-      font-family: "Monotype Corsiva", "Segoe Script", "Brush Script MT", Georgia, serif;
-      font-size: clamp(56px, 10vw, 128px);
-      line-height: 1;
-      color: #ffecf6;
+      font-family: "Monotype Corsiva", "Segoe Script", "Brush Script MT", "Palatino Linotype", Georgia, "Times New Roman", serif;
+      font-size: calc(132 / 1080 * 100cqw, 11.2vw);
+      line-height: 1.05;
+      color: rgb(255, 236, 246);
       text-shadow:
-        0 0 18px rgba(255, 105, 170, 0.92),
-        0 0 48px rgba(242, 98, 162, 0.68);
+        0 0 18px rgba(255, 105, 170, 0.85),
+        0 0 46px rgba(255, 105, 170, 0.55),
+        4px 4px 0 rgb(4, 2, 3);
       pointer-events: none;
       user-select: none;
       white-space: nowrap;
     }
     .hud {
       position: absolute;
-      left: 5.2%;
-      bottom: 2.9%;
-      color: #bebebe;
-      font-size: clamp(13px, 1.9vw, 23px);
-      line-height: 1.45;
+      left: calc(56 / 1080 * 100%);
+      bottom: calc(56 / 1920 * 100%);
+      font-size: clamp(11px, 2.25vw, 24px);
+      line-height: 1.25;
+      color: rgb(190, 190, 190);
+      text-shadow: 2px 2px 0 rgb(4, 2, 3);
       pointer-events: none;
       user-select: none;
-      text-shadow: 2px 2px 0 #040203;
+      white-space: pre;
     }
-    .hud .dim {
-      color: #828282;
-    }
+    .hud .dim { color: rgb(130, 130, 130); }
   </style>
 </head>
 <body>
-  <div class="stage">
-    <canvas id="ascii"></canvas>
+  <div class="wrap">
+    <canvas id="view"></canvas>
     <div class="title">Belinay</div>
-    <div class="hud" id="hud">Belinay<br /><span class="dim">bloom &nbsp;0% &nbsp; glow &nbsp;0%<br />letters 0</span></div>
+    <div class="hud" id="hud">Belinay
+<span class="dim">bloom   0%   glow   0%
+letters 0</span></div>
   </div>
-
-  <canvas id="src" width="128" height="228" style="display:none;"></canvas>
 
   <script>
     (() => {
-      const out = document.getElementById("ascii");
-      const octx = out.getContext("2d");
-      const src = document.getElementById("src");
-      const sctx = src.getContext("2d");
-      const hud = document.getElementById("hud");
+      // gemini-code-1797794043315.py sabitleri korunmuştur
+      const WIDTH = 1080, HEIGHT = 1920;
+      const FPS = 30;
+      const INTRO_SECONDS = 4.0;
+      const LOOP_SECONDS = 11.0;
+      const BACKGROUND = [4, 2, 3];
+      const VIEW_WIDTH = 1.0;
 
-      const W = 540, H = 960;
-      out.width = W;
-      out.height = H;
+      const STEM_TIMES = [0.0, 1.4];
+      const LEAF_TIMES = [0.9, 1.9];
+      const BUD_TIMES = [1.3, 2.8];
+      const SMOKE_TIMES = [0.3, 1.2, 1.0];
+      const SPARKLE_TIMES = [3.0, 3.7];
 
-      const COLS = 112;
-      const ROWS = 132;
-      const CW = W / COLS;
-      const CH = H / ROWS;
-
-      const RAMPS = [
-        " .,:;~",
-        ".,:;+*#",
-        ".,:;+*",
-        ".:+*",
-        ".:;+*",
-        ".:+*",
-        ".+*",
-        "=+*"
+      const LILIES = [
+        { x: 0.53, y: 0.59, z: 0.00, axis: [0.03, 0.62, 0.78], size: 0.52, spin: 8.0,  times: [1.6, 3.5], anther: 0 },
+        { x: 0.29, y: 1.13, z: 0.06, axis: [-0.50, 0.42, 0.75], size: 0.49, spin: 22.0, times: [1.0, 3.0], anther: 1 },
+      ];
+      const BUD_BASE = [0.69, 1.31, 0.03];
+      const STEMS = [
+        [[0.54, 0.66], [0.56, 0.98], [0.60, 1.38], [0.61, 1.84]],
+        [[0.33, 1.17], [0.44, 1.36], [0.56, 1.58], [0.59, 1.84]],
+        [[0.69, 1.31], [0.68, 1.47], [0.65, 1.64], [0.62, 1.84]],
+      ];
+      const LEAVES = [
+        [[0.55, 0.84], [0.68, 0.76], [0.82, 0.71], [0.95, 0.62]],
+        [[0.58, 1.34], [0.72, 1.24], [0.85, 1.16], [0.97, 1.03]],
+        [[0.56, 1.50], [0.43, 1.43], [0.30, 1.37], [0.17, 1.24]],
+        [[0.60, 1.64], [0.68, 1.50], [0.78, 1.42], [0.90, 1.36]],
+      ];
+      const FIBER_ROOT = [0.60, 1.84];
+      const FIBER_TARGETS = [
+        [0.53, 0.64], [0.33, 1.17], [0.69, 1.31], [0.93, 0.63], [0.96, 1.04], [0.12, 1.30],
+        [0.10, 0.92], [0.88, 0.90], [0.42, 0.82], [0.82, 1.38], [0.58, 0.75], [0.45, 1.05],
+        [0.25, 1.42], [0.75, 1.02],
       ];
 
-      const INTRO = 4.0;
-      const LOOP = 11.0;
+      const SWAY = 5.0, ROLL = 1.2, BREATH = 0.04, GLOW_BREATH = 0.08;
+      const CHAR_SIZE = 8, MIN_CHAR_SIZE = 7, LINE_HEIGHT = 0.95;
+      const BRIGHTNESS = 1.1, CHAR_GAIN = 1.0, EXPOSURE = 1.0, NEON_SHARE = 0.45;
+      const RAMPS = [" .,:;~", ".,:;+*#", ".,:;+*", ".:+*", ".:;+*", ".:+*", ".+*", "=+*"];
+      const ANTHER_COLORS = [[178, 52, 88], [232, 150, 72]];
       const TAU = Math.PI * 2;
-      let paused = false;
-      let offsetSec = 0;
-      let start = performance.now();
-
-      const smoothstep = (lo, hi, x) => {
-        const t = Math.max(0, Math.min(1, (x - lo) / (hi - lo)));
-        return t * t * (3 - 2 * t);
-      };
-
-      const project = (x, y, z, sway, roll) => {
-        const dx = x - 0.5;
-        const cx = Math.cos(sway), sx = Math.sin(sway);
-        const rx = dx * cx + z * sx;
-        const rz = -dx * sx + z * cx;
-        const cy = Math.cos(roll), sy = Math.sin(roll);
-        const ry = (y - 0.9) * cy - rz * sy + 0.9;
-        const z2 = (y - 0.9) * sy + rz * cy;
-        const k = 2.3 / Math.max(0.6, 2.3 + z2);
-        return [
-          (0.5 + rx * k) * src.width,
-          (ry / 1.78) * k * src.height,
-          k
-        ];
-      };
-
-      const drawPetal = (ctx, x, y, ang, len, wid, bloom, alpha, warm) => {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(ang);
-        const L = len * (0.68 + 0.34 * bloom);
-        const Wp = wid * (0.58 + 0.44 * bloom);
-
-        const g = ctx.createLinearGradient(0, 0, 0, -L);
-        g.addColorStop(0, `rgba(255, 232, 224, ${alpha})`);
-        g.addColorStop(0.22, `rgba(255, 228, 242, ${alpha})`);
-        g.addColorStop(0.55, warm ? `rgba(242, 98, 162, ${alpha})` : `rgba(232, 82, 152, ${alpha})`);
-        g.addColorStop(1, `rgba(208, 46, 124, ${alpha * 0.9})`);
-
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.bezierCurveTo(-Wp * 0.45, -L * 0.25, -Wp * 1.15, -L * 0.62, -Wp * 0.24, -L * 0.92);
-        ctx.quadraticCurveTo(0, -L * 1.07, Wp * 0.24, -L * 0.92);
-        ctx.bezierCurveTo(Wp * 1.15, -L * 0.62, Wp * 0.45, -L * 0.25, 0, 0);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      };
-
-      const drawLily = (ctx, x, y, z, scale, spin, bloom, glow, sway, roll, warmAnther) => {
-        const [px, py, k] = project(x, y, z, sway, roll);
-        const s = scale * k;
-        const vis = smoothstep(0.05, 0.75, bloom);
-        if (vis <= 0.01) return;
-
-        const aura = ctx.createRadialGradient(px, py, 1, px, py, s * 1.6);
-        aura.addColorStop(0, `rgba(255, 105, 170, ${0.32 * glow * vis})`);
-        aura.addColorStop(1, "rgba(4, 2, 3, 0)");
-        ctx.fillStyle = aura;
-        ctx.beginPath();
-        ctx.arc(px, py, s * 1.6, 0, TAU);
-        ctx.fill();
-
-        for (let i = 0; i < 6; i++) {
-          const a = spin + (TAU * i) / 6 + (i % 2 ? 0.08 : -0.06);
-          drawPetal(ctx, px, py, a, s * (i % 2 ? 0.92 : 1.06), s * (i % 2 ? 0.26 : 0.34), bloom, vis, i % 2 === 0);
-        }
-
-        if (bloom > 0.45) {
-          const sa = smoothstep(0.45, 0.9, bloom);
-          for (let i = 0; i < 6; i++) {
-            const a = spin + (TAU * i) / 6 + 0.25;
-            const r = s * (0.48 + 0.14 * bloom);
-            const ex = px + Math.cos(a) * r;
-            const ey = py + Math.sin(a) * r;
-            ctx.strokeStyle = `rgba(252, 238, 220, ${0.9 * sa})`;
-            ctx.lineWidth = 1.1;
-            ctx.beginPath();
-            ctx.moveTo(px, py);
-            ctx.lineTo(ex, ey);
-            ctx.stroke();
-
-            ctx.fillStyle = warmAnther ? "#e89648" : "#b23458";
-            ctx.begin
