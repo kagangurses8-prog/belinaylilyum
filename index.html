@@ -1,9 +1,9 @@
-<!<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Belinay — Lilyum</title>
+  <title>Belinay — Senin İçin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet" />
@@ -12,334 +12,315 @@
     html, body {
       width: 100%;
       height: 100%;
-      background: #0b070c;
+      background: #0a0408;
       overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
-    .frame {
+    .stage {
       position: relative;
-      width: min(560px, 96vw);
-      height: min(920px, 94vh);
-      background: #17101b;
-      border-radius: 10px;
-      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.75);
+      height: 100vh;
+      aspect-ratio: 9 / 16;
+      max-width: 100vw;
+      background: radial-gradient(circle at 60% 45%, #2d1222 0%, #14070f 48%, #090307 100%);
+      box-shadow: 0 0 80px rgba(242, 98, 162, 0.2);
       overflow: hidden;
-      border: 1px solid rgba(255, 165, 210, 0.14);
     }
-    .bar {
-      height: 38px;
-      background: #e9c9b8;
-      color: #3a2b2c;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 14px;
-      font-size: 13px;
-      font-weight: 600;
-      user-select: none;
-    }
-    .bar-win {
-      display: flex;
-      gap: 14px;
-      opacity: 0.75;
-    }
-    canvas#ascii {
+    canvas {
       display: block;
       width: 100%;
-      height: calc(100% - 38px);
-      background: #0e0810;
+      height: 100%;
     }
-    .badge {
+    .title-group {
       position: absolute;
-      top: 108px;
+      top: 16%;
       left: 50%;
       transform: translateX(-50%);
-      padding: 6px 28px 10px;
-      border-radius: 8px;
-      background: radial-gradient(circle at 50% 45%, #ff8fc6 0%, #e62e84 65%, #9e1254 100%);
-      box-shadow:
-        0 0 24px rgba(255, 72, 160, 0.9),
-        0 0 58px rgba(235, 35, 130, 0.65),
-        inset 0 0 14px rgba(255, 235, 246, 0.65);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
       pointer-events: none;
       user-select: none;
-    }
-    .badge span {
-      font-family: "Great Vibes", Georgia, cursive;
-      font-size: clamp(46px, 9vw, 68px);
-      line-height: 1;
-      color: #fff3f8;
-      text-shadow: 0 0 14px rgba(255, 200, 230, 0.95), 0 3px 10px rgba(70, 0, 35, 0.85);
       white-space: nowrap;
+      animation: glowPulse 5.5s ease-in-out infinite;
     }
-    .hud {
+    .title-name {
+      font-family: "Great Vibes", Georgia, cursive;
+      font-size: clamp(68px, 14vw, 128px);
+      line-height: 0.92;
+      color: #fff5f9;
+      text-shadow:
+        0 0 18px rgba(255, 160, 200, 0.85),
+        0 0 42px rgba(240, 88, 154, 0.65),
+        0 4px 18px rgba(10, 2, 8, 0.9);
+    }
+    .title-sub {
+      margin-top: -4px;
+      margin-left: 16px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-size: clamp(16px, 3vw, 24px);
+      letter-spacing: 0.08em;
+      color: #ffe6f0;
+      text-shadow:
+        0 0 12px rgba(255, 130, 185, 0.75),
+        0 2px 10px #0a0408;
+    }
+    @keyframes glowPulse {
+      0%, 100% { filter: brightness(0.95); }
+      50% { filter: brightness(1.12); }
+    }
+    .hint {
       position: absolute;
-      left: 18px;
-      bottom: 16px;
-      color: rgba(238, 224, 242, 0.78);
-      font-size: 12px;
-      line-height: 1.55;
+      right: 14px;
+      bottom: 14px;
+      font-family: system-ui, sans-serif;
+      font-size: 11px;
+      color: rgba(255, 224, 238, 0.45);
       pointer-events: none;
-      text-shadow: 0 1px 6px #000;
     }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <div class="bar">
-      <span>lilyum.py</span>
-      <div class="bar-win"><span>—</span><span>□</span><span>×</span></div>
+  <div class="stage">
+    <canvas id="scene"></canvas>
+    <div class="title-group">
+      <div class="title-name">Belinay</div>
+      <div class="title-sub">♡ senin için</div>
     </div>
-    <canvas id="ascii"></canvas>
-    <div class="badge"><span>Belinay</span></div>
-    <div class="hud" id="hud">Belinay<br />bloom 96% &nbsp; glow 96%</div>
+    <div class="hint">Space: Duraklat</div>
   </div>
-
-  <canvas id="src" width="200" height="300" style="display:none;"></canvas>
 
   <script>
     (() => {
-      const out = document.getElementById("ascii");
-      const octx = out.getContext("2d");
-      const src = document.getElementById("src");
-      const sctx = src.getContext("2d");
-      const hud = document.getElementById("hud");
+      const canvas = document.getElementById("scene");
+      const ctx = canvas.getContext("2d");
+      const W = 540, H = 960;
+      canvas.width = W;
+      canvas.height = H;
 
-      const CHARS = " .:-=+*#%@";
-      const COLS = 128;
-      const ROWS = 132;
       const TAU = Math.PI * 2;
+      let t = 0, paused = false, last = performance.now();
 
-      let t = 0;
-      let paused = false;
-      let last = performance.now();
-
-      const resize = () => {
-        const rect = out.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        out.width = Math.max(1, Math.floor(rect.width * dpr));
-        out.height = Math.max(1, Math.floor(rect.height * dpr));
-        octx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      };
-      resize();
-      window.addEventListener("resize", resize);
-
-      // Gerçek lilyum yaprağı: tabanda dar, ortada geniş, uçta sivri ve geriye kıvrımlı
-      const drawLilyTepal = (ctx, len, wid, curl) => {
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.bezierCurveTo(
-          -wid * (0.35 + curl * 0.15), -len * 0.24,
-          -wid * (1.05 + curl * 0.25), -len * 0.56,
-          -wid * (0.28 + curl * 0.2), -len * 0.88
-        );
-        ctx.quadraticCurveTo(0, -len * (1.05 - curl * 0.08), wid * (0.28 + curl * 0.2), -len * 0.88);
-        ctx.bezierCurveTo(
-          wid * (1.05 + curl * 0.25), -len * 0.56,
-          wid * (0.35 + curl * 0.15), -len * 0.24,
-          0, 0
-        );
-        ctx.closePath();
-        ctx.fill();
-
-        // Orta damar çizgisi
-        ctx.save();
-        ctx.strokeStyle = "rgba(255, 244, 250, 0.45)";
-        ctx.lineWidth = Math.max(0.8, wid * 0.06);
-        ctx.beginPath();
-        ctx.moveTo(0, -len * 0.06);
-        ctx.quadraticCurveTo(curl * 3, -len * 0.5, 0, -len * 0.92);
-        ctx.stroke();
-        ctx.restore();
-
-        // Lilyum boğazındaki karakteristik benekler
-        ctx.fillStyle = "rgba(110, 14, 72, 0.72)";
-        const dots = [
-          [0, -len * 0.22, 1.4],
-          [-wid * 0.16, -len * 0.31, 1.2],
-          [wid * 0.16, -len * 0.31, 1.2],
-          [-wid * 0.24, -len * 0.42, 1.1],
-          [wid * 0.24, -len * 0.42, 1.1],
-          [-wid * 0.12, -len * 0.5, 0.95],
-          [wid * 0.12, -len * 0.5, 0.95]
-        ];
-        for (const [dx, dy, r] of dots) {
-          ctx.beginPath();
-          ctx.arc(dx, dy, r, 0, TAU);
-          ctx.fill();
-        }
+      const rand = (s) => {
+        const x = Math.sin(s * 127.1 + 311.7) * 43758.5453;
+        return x - Math.floor(x);
       };
 
-      const drawLilyFlower = (ctx, cx, cy, scale, rot, bloom, tiltX = 0, tiltY = 0) => {
+      const sparks = Array.from({ length: 75 }, (_, i) => ({
+        x: rand(i * 3 + 1) * W,
+        y: rand(i * 3 + 2) * H * 0.9,
+        r: 0.9 + rand(i * 3 + 3) * 2.1,
+        speed: 0.7 + rand(i * 5 + 4) * 1.4,
+        phase: rand(i * 7 + 5) * TAU,
+        gold: i % 3 === 0
+      }));
+
+      const drawSmoke = (time) => {
+        const bg = ctx.createRadialGradient(W * 0.58, H * 0.46, 30, W * 0.5, H * 0.5, H * 0.65);
+        bg.addColorStop(0, "#311425");
+        bg.addColorStop(0.55, "#170912");
+        bg.addColorStop(1, "#090307");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
         ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(rot);
-        ctx.transform(1, 0, tiltX, 1 - tiltY * 0.35, 0, 0);
-
-        const curl = 0.25 + bloom * 0.55;
-
-        // Dış 3 taç yaprak (biraz daha uzun ve geriye kıvrık)
-        for (let i = 0; i < 3; i++) {
-          ctx.save();
-          ctx.rotate((TAU * i) / 3 + 0.12);
-          const g = ctx.createLinearGradient(0, 0, 0, -scale * 1.05);
-          g.addColorStop(0, "#ffe4f2");
-          g.addColorStop(0.22, "#ff69b4");
-          g.addColorStop(0.72, "#d848b8");
-          g.addColorStop(1, "#7c1f69");
-          ctx.fillStyle = g;
-          drawLilyTepal(ctx, scale * (0.94 + bloom * 0.18), scale * (0.34 + bloom * 0.08), curl);
-          ctx.restore();
-        }
-
-        // İç 3 taç yaprak (biraz daha dolgun)
-        for (let i = 0; i < 3; i++) {
-          ctx.save();
-          ctx.rotate((TAU * i) / 3 + Math.PI / 3 - 0.06);
-          const g = ctx.createLinearGradient(0, 0, 0, -scale * 0.98);
-          g.addColorStop(0, "#fff6fb");
-          g.addColorStop(0.28, "#ff85c4");
-          g.addColorStop(0.75, "#e056c2");
-          g.addColorStop(1, "#942878");
-          ctx.fillStyle = g;
-          drawLilyTepal(ctx, scale * (0.86 + bloom * 0.16), scale * (0.37 + bloom * 0.08), curl * 0.85);
-          ctx.restore();
-        }
-
-        // 6 adet stamen (ince sap) + turuncu-kahve polen başlıkları
+        ctx.globalCompositeOperation = "screen";
         for (let i = 0; i < 6; i++) {
-          const a = (TAU * i) / 6 + 0.25;
-          const len = scale * (0.48 + bloom * 0.16);
-          const ex = Math.cos(a) * len;
-          const ey = Math.sin(a) * len - scale * 0.06;
-
-          ctx.strokeStyle = "#f7d4e6";
-          ctx.lineWidth = 1.3;
+          const sx = W * (0.18 + 0.14 * i) + Math.sin(time * 0.25 + i * 1.4) * 32;
+          const sy = H * (0.28 + (i % 3) * 0.22) + Math.cos(time * 0.2 + i) * 24;
+          const r = 135 + (i % 2) * 55;
+          const g = ctx.createRadialGradient(sx, sy, 10, sx, sy, r);
+          g.addColorStop(0, i % 2 ? "rgba(210, 120, 155, 0.14)" : "rgba(180, 95, 130, 0.11)");
+          g.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = g;
           ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.quadraticCurveTo(ex * 0.55, ey * 0.35 - 4, ex, ey);
-          ctx.stroke();
-
-          ctx.save();
-          ctx.translate(ex, ey);
-          ctx.rotate(a + Math.PI / 2);
-          ctx.fillStyle = "#d96b27";
-          ctx.beginPath();
-          ctx.ellipse(0, 0, scale * 0.095, scale * 0.042, 0, 0, TAU);
+          ctx.arc(sx, sy, r, 0, TAU);
           ctx.fill();
-          ctx.restore();
         }
-
-        // Merkez pistil (yeşilimsi-beyaz)
-        ctx.fillStyle = "#d8f0c8";
-        ctx.beginPath();
-        ctx.arc(0, 0, scale * 0.075, 0, TAU);
-        ctx.fill();
-
         ctx.restore();
       };
 
-      const drawLeaf = (ctx, x, y, len, wid, angle) => {
+      const drawLeaf = (x, y, len, wid, angle) => {
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(angle);
-        const g = ctx.createLinearGradient(0, 0, len, 0);
-        g.addColorStop(0, "#5c8c58");
-        g.addColorStop(0.6, "#88b878");
-        g.addColorStop(1, "#355838");
+        const g = ctx.createLinearGradient(0, 0, 0, -len);
+        g.addColorStop(0, "#24311f");
+        g.addColorStop(0.5, "#425937");
+        g.addColorStop(1, "#2a3b23");
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.quadraticCurveTo(len * 0.45, -wid, len, 0);
-        ctx.quadraticCurveTo(len * 0.45, wid, 0, 0);
+        ctx.bezierCurveTo(-wid, -len * 0.35, -wid * 0.75, -len * 0.8, 0, -len);
+        ctx.bezierCurveTo(wid * 0.75, -len * 0.8, wid, -len * 0.35, 0, 0);
         ctx.fill();
+        ctx.strokeStyle = "rgba(165, 200, 140, 0.32)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -len * 0.92);
+        ctx.stroke();
         ctx.restore();
       };
 
-      const renderScene = (time) => {
-        const w = src.width;
-        const h = src.height;
-        const sway = Math.sin(time * 0.9) * 4.5;
-        const bloom = Math.min(1, 0.78 + 0.2 * Math.sin(time * 0.7 + 1.1) * 0.5 + 0.08);
-        const glow = Math.round(86 + 12 * Math.sin(time * 1.4));
+      const drawBud = (x, y, len, wid, angle) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        const g = ctx.createLinearGradient(0, 0, 0, -len);
+        g.addColorStop(0, "#6d8858");
+        g.addColorStop(0.28, "#d59cb0");
+        g.addColorStop(0.75, "#f3c7d8");
+        g.addColorStop(1, "#d8a0b2");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(-wid, -len * 0.32, -wid * 0.85, -len * 0.78, 0, -len);
+        ctx.bezierCurveTo(wid * 0.85, -len * 0.78, wid, -len * 0.32, 0, 0);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(120, 65, 85, 0.35)";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(0, -6);
+        ctx.quadraticCurveTo(-wid * 0.25, -len * 0.5, 0, -len);
+        ctx.moveTo(0, -6);
+        ctx.quadraticCurveTo(wid * 0.25, -len * 0.5, 0, -len);
+        ctx.stroke();
+        ctx.restore();
+      };
 
-        const bg = sctx.createRadialGradient(w * 0.5, h * 0.44, 10, w * 0.5, h * 0.56, h * 0.72);
-        bg.addColorStop(0, "#421639");
-        bg.addColorStop(0.58, "#190a1b");
-        bg.addColorStop(1, "#060308");
-        sctx.fillStyle = bg;
-        sctx.fillRect(0, 0, w, h);
+      const drawLily = (cx, cy, radius, rot, sway, seed) => {
+        ctx.save();
+        ctx.translate(cx + sway, cy);
+        ctx.rotate(rot);
 
-        // Saplar ve mızrak yapraklar
-        sctx.strokeStyle = "#79ad6e";
-        sctx.lineWidth = 5.5;
-        sctx.lineCap = "round";
-        const branches = [
-          [w * 0.5, h, w * 0.51 + sway * 0.45, h * 0.31],
-          [w * 0.5, h * 0.88, w * 0.26 + sway * 0.65, h * 0.62],
-          [w * 0.5, h * 0.88, w * 0.75 + sway * 0.65, h * 0.59],
-          [w * 0.5, h * 0.94, w * 0.54 + sway * 0.55, h * 0.74]
-        ];
-        for (const [x1, y1, x2, y2] of branches) {
-          sctx.beginPath();
-          sctx.moveTo(x1, y1);
-          sctx.quadraticCurveTo(w * 0.5, (y1 + y2) * 0.52, x2, y2);
-          sctx.stroke();
+        for (let k = 0; k < 6; k++) {
+          const ang = (TAU * k) / 6 + (k % 2 ? 0.08 : -0.06);
+          const len = radius * (k % 2 ? 0.94 : 1.04);
+          const wid = len * 0.34;
+          ctx.save();
+          ctx.rotate(ang);
+
+          const pg = ctx.createRadialGradient(0, -len * 0.16, 2, 0, -len * 0.55, len * 0.95);
+          pg.addColorStop(0, "#ffe4ec");
+          pg.addColorStop(0.22, "#e04f88");
+          pg.addColorStop(0.62, "#f099bc");
+          pg.addColorStop(0.92, "#fbe0ea");
+          pg.addColorStop(1, "#ffffff");
+
+          ctx.fillStyle = pg;
+          ctx.shadowColor = "rgba(255, 110, 175, 0.35)";
+          ctx.shadowBlur = 16;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.bezierCurveTo(-wid, -len * 0.36, -wid * 1.12, -len * 0.82, 0, -len);
+          ctx.bezierCurveTo(wid * 1.12, -len * 0.82, wid, -len * 0.36, 0, 0);
+          ctx.fill();
+
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = "rgba(180, 35, 92, 0.28)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(0, -8);
+          ctx.lineTo(0, -len * 0.88);
+          ctx.stroke();
+
+          ctx.fillStyle = "rgba(145, 22, 68, 0.72)";
+          for (let d = 0; d < 18; d++) {
+            const dy = -len * (0.18 + rand(seed + k * 23 + d) * 0.48);
+            const dx = (rand(seed + k * 31 + d * 2) - 0.5) * wid * 0.65;
+            ctx.beginPath();
+            ctx.arc(dx, dy, 1.0 + rand(seed + d) * 1.3, 0, TAU);
+            ctx.fill();
+          }
+          ctx.restore();
         }
 
-        drawLeaf(sctx, w * 0.46, h * 0.82, 54, 10, -2.55);
-        drawLeaf(sctx, w * 0.54, h * 0.8, 56, 10, -0.58);
-        drawLeaf(sctx, w * 0.42, h * 0.7, 46, 8.5, -2.35);
-        drawLeaf(sctx, w * 0.58, h * 0.68, 48, 8.5, -0.78);
+        for (let k = 0; k < 6; k++) {
+          const ang = (TAU * (k + 0.5)) / 6 + 0.15;
+          const r = radius * 0.42;
+          const tx = Math.cos(ang) * r;
+          const ty = Math.sin(ang) * r;
+          ctx.strokeStyle = "#d9c29e";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(tx * 0.45, ty * 0.45 - 10, tx, ty);
+          ctx.stroke();
 
-        // Lilyum buketi
-        drawLilyFlower(sctx, w * 0.51 + sway * 0.45, h * 0.31, 44, -0.12, bloom, 0.05, 0.15);
-        drawLilyFlower(sctx, w * 0.25 + sway * 0.65, h * 0.62, 38, -0.55, bloom, -0.08, 0.22);
-        drawLilyFlower(sctx, w * 0.76 + sway * 0.65, h * 0.59, 36, 0.52, bloom, 0.08, 0.22);
-        drawLilyFlower(sctx, w * 0.54 + sway * 0.55, h * 0.74, 30, 0.18, bloom, 0, 0.3);
+          ctx.fillStyle = "#7a2b1c";
+          ctx.beginPath();
+          ctx.ellipse(tx, ty, 6.2, 2.8, ang + 1.3, 0, TAU);
+          ctx.fill();
+        }
+        ctx.fillStyle = "#a8c67e";
+        ctx.beginPath();
+        ctx.arc(0, 0, 5.2, 0, TAU);
+        ctx.fill();
 
-        const img = sctx.getImageData(0, 0, w, h).data;
-        const rect = out.getBoundingClientRect();
-        const cw = rect.width / COLS;
-        const ch = rect.height / ROWS;
+        ctx.restore();
+      };
 
-        octx.fillStyle = "#0d0710";
-        octx.fillRect(0, 0, rect.width, rect.height);
-        octx.font = `${Math.max(6, Math.floor(ch * 1.15))}px ui-monospace, Consolas, monospace`;
-        octx.textBaseline = "top";
+      const drawBouquet = (time) => {
+        const sway = Math.sin(time * 0.65) * 4;
 
-        for (let r = 0; r < ROWS; r++) {
-          const sy = Math.min(h - 1, Math.floor((r / ROWS) * h));
-          for (let c = 0; c < COLS; c++) {
-            const sx = Math.min(w - 1, Math.floor((c / COLS) * w));
-            const idx = (sy * w + sx) * 4;
-            const red = img[idx];
-            const green = img[idx + 1];
-            const blue = img[idx + 2];
-            const lum = (red * 0.35 + green * 0.2 + blue * 0.45) / 255;
+        ctx.strokeStyle = "#4d6140";
+        ctx.lineWidth = 6;
+        ctx.lineCap = "round";
+        const stems = [
+          [285, 960, 275, 760, 250, 620, 195 + sway * 0.4, 515],
+          [285, 960, 290, 740, 315, 610, 340 + sway * 0.5, 495],
+          [285, 960, 255, 780, 210, 680, 165 + sway * 0.4, 615],
+          [285, 960, 310, 810, 355, 750, 395 + sway * 0.4, 710]
+        ];
+        for (const s of stems) {
+          ctx.beginPath();
+          ctx.moveTo(s[0], s[1]);
+          ctx.bezierCurveTo(s[2], s[3], s[4], s[5], s[6], s[7]);
+          ctx.stroke();
+        }
 
-            if (lum < 0.11) continue;
+        drawLeaf(270, 855, 118, 28, -0.75 + sway * 0.005);
+        drawLeaf(296, 875, 112, 26, 0.92 + sway * 0.005);
+        drawLeaf(252, 795, 128, 26, -1.05 + sway * 0.004);
+        drawLeaf(308, 825, 108, 24, 1.18 + sway * 0.004);
 
-            const ci = Math.min(CHARS.length - 1, Math.floor(lum * CHARS.length));
-            const chGlyph = CHARS[ci];
-            const alpha = Math.min(1, 0.25 + lum * 0.85);
+        drawBud(162 + sway * 0.7, 488, 122, 26, -0.35);
+        drawBud(335 + sway * 0.4, 622, 88, 20, 0.35);
+        drawBud(190 + sway * 0.4, 805, 78, 19, -0.3);
 
-            octx.fillStyle = `rgba(${Math.min(255, red + 45)}, ${Math.min(255, green + 25)}, ${Math.min(255, blue + 55)}, ${alpha.toFixed(2)})`;
-            octx.fillText(chGlyph, c * cw, r * ch);
+        drawLily(208, 520, 86, -0.25, sway * 0.5, 11);
+        drawLily(345, 502, 102, 0.35, sway * 0.6, 29);
+        drawLily(168, 625, 118, -0.18, sway * 0.7, 47);
+        drawLily(385, 725, 116, 0.42, sway * 0.8, 71);
+      };
+
+      const drawSparks = (time) => {
+        ctx.save();
+        for (const s of sparks) {
+          const a = 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(time * s.speed + s.phase), 3);
+          ctx.fillStyle = s.gold ? `rgba(255, 224, 155, ${a})` : `rgba(255, 232, 246, ${a})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y + Math.sin(time * 0.4 + s.phase) * 6, s.r, 0, TAU);
+          ctx.fill();
+          if (a > 0.75 && s.r > 2.0) {
+            ctx.fillRect(s.x - s.r * 3, s.y - 0.5, s.r * 6, 1);
+            ctx.fillRect(s.x - 0.5, s.y - s.r * 3, 1, s.r * 6);
           }
         }
-
-        hud.innerHTML = `Belinay<br />bloom ${Math.round(bloom * 100)}% &nbsp; glow ${glow}%`;
+        ctx.restore();
       };
 
       const loop = (now) => {
         const dt = Math.min((now - last) / 1000, 0.05);
         last = now;
         if (!paused) t += dt;
-        renderScene(t);
+
+        drawSmoke(t);
+        drawBouquet(t);
+        drawSparks(t);
         requestAnimationFrame(loop);
       };
 
